@@ -1,0 +1,1 @@
+# Servidor-Ligado-24Horas-7-Dias
