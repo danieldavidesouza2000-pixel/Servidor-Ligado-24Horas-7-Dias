@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Danizin - Painel Aternos</title>
+  <style>
+    :root {
+      --bg: #0c0d10;
+      --card: #15171c;
+      --card-2: #1b1e25;
+      --border: #2a2f3a;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+    .wrap { max-width: 900px; margin: 0 auto; display: grid; gap: 14px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .badge { padding: 6px 12px; border-radius: 999px; font-weight: 600; font-size: 13px; border: 1px solid var(--border); }
+    .online { background: rgba(34,197,94,.15); color: var(--green); border-color: rgba(34,197,94,.35); }
+    .offline { background: rgba(239,68,68,.15); color: var(--red); border-color: rgba(239,68,68,.35); }
+    .loading { background: rgba(245,158,11,.15); color: var(--amber); border-color: rgba(245,158,11,.35); }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 14px; }
+    .box { background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .label { color: var(--muted); font-size: 12px; }
+    .val { font-size: 15px; font-weight: 600; margin-top: 4px; word-break: break-all; }
+    .actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+    button { border: 1px solid var(--border); background: var(--card-2); color: var(--text); padding: 12px; border-radius: 10px; font-weight: 600; cursor: pointer; }
+    button:hover { filter: brightness(1.12); }
+    button.start { border-color: rgba(34,197,94,.45); }
+    button.stop { background: rgba(239,68,68,.16); border-color: rgba(239,68,68,.45); }
+    .auto-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
+    .toggle-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    input[type="time"] { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; margin-top: 8px; }
+    .muted { color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="top">
+        <div>
+          <h2 id="domain" style="margin:0;">Danizin.aternos.me</h2>
+          <div class="muted" id="meta">Carregando informações...</div>
+        </div>
+        <span class="badge loading" id="badge">● Conectando</span>
+      </div>
+
+      <div class="grid-3">
+        <div class="box"><div class="label">Endereço</div><div class="val" id="addr">--</div></div>
+        <div class="box"><div class="label">Jogadores</div><div class="val" id="players">-- / --</div></div>
+        <div class="box"><div class="label">Status do Robô</div><div class="val" id="recoveries">Recuperações: 0</div></div>
+      </div>
+
+      <div class="actions">
+        <button class="start" onclick="sendCmd('start')">▶ Começar</button>
+        <button onclick="sendCmd('restart')">↻ Reiniciar</button>
+        <button class="stop" onclick="sendCmd('stop')">■ Pare</button>
+      </div>
+      <div class="muted" id="log" style="margin-top:12px;">Aguardando status...</div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin:0 0 6px;">Automação 24 horas</h3>
+      <div class="auto-grid">
+        <div class="box">
+          <div class="toggle-row">
+            <strong>Vigilância AFK</strong>
+            <input type="checkbox" id="afkToggle" onchange="saveAuto()" />
+          </div>
+          <div class="muted" style="margin-top:6px;">Se o servidor cair ou ficar offline, o robô tenta ligar de novo automaticamente.</div>
+        </div>
+
+        <div class="box">
+          <div class="toggle-row">
+            <strong>Reinício Diário</strong>
+            <input type="checkbox" id="dailyToggle" onchange="saveAuto()" />
+          </div>
+          <input type="time" id="dailyTime" value="06:00" onchange="saveAuto()" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function loadStatus() {
+      try {
+        const r = await fetch('/api/status');
+        const d = await r.json();
+        if (!d.ok) throw new Error(d.error || 'Erro');
+
+        document.getElementById('domain').textContent = d.domain || 'Danizin.aternos.me';
+        document.getElementById('meta').textContent = `${d.software || 'PaperMC'} · v ${d.version || '--'} · Porta ${d.port || '--'}`;
+        document.getElementById('addr').textContent = d.address || '--';
+        document.getElementById('players').textContent = `${d.players ?? 0} / ${d.slots ?? 20}`;
+        document.getElementById('recoveries').textContent = `Recuperações: ${d.automation.recoveries}`;
+        document.getElementById('afkToggle').checked = d.automation.auto_restart_afk;
+        document.getElementById('dailyToggle').checked = d.automation.daily_restart;
+        document.getElementById('dailyTime').value = d.automation.daily_time;
+        document.getElementById('log').textContent = d.automation.last_log;
+
+        const badge = document.getElementById('badge');
+        const st = String(d.status || '').toLowerCase();
+        badge.textContent = `● ${d.status}`;
+        badge.className = 'badge ' + (st.includes('online') ? 'online' : st.includes('offline') ? 'offline' : 'loading');
+      } catch (e) {
+        document.getElementById('log').textContent = 'Erro ao atualizar: ' + e.message;
+      }
+    }
+
+    async function sendCmd(cmd) {
+      document.getElementById('log').textContent = `Enviando "${cmd}"...`;
+      const r = await fetch(`/api/action/${cmd}`, { method: 'POST' });
+      const d = await r.json();
+      document.getElementById('log').textContent = d.ok ? d.message : ('Erro: ' + d.error);
+      setTimeout(loadStatus, 3000);
+    }
+
+    async function saveAuto() {
+      const payload = {
+        auto_restart_afk: document.getElementById('afkToggle').checked,
+        daily_restart: document.getElementById('dailyToggle').checked,
+        daily_time: document.getElementById('dailyTime').value
+      };
+      const r = await fetch('/api/automation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const d = await r.json();
+      if (d.ok) document.getElementById('log').textContent = 'Automações salvas!';
+    }
+
+    loadStatus();
+    setInterval(loadStatus, 15000);
+  </script>
+</body>
+</html>
