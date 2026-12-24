@@ -3,7 +3,6 @@ from flask import Flask, jsonify, render_template
 
 app = Flask(__name__)
 
-# Status padrão em português do Brasil (modo seguro contra bloqueio do Cloudflare)
 ESTADO = {
     "endereco": "Danizin.aternos.me",
     "status": "Bloqueado pelo Cloudflare",
@@ -27,11 +26,13 @@ def ping():
 
 
 @app.route("/status")
+@app.route("/api/status")
 def status():
     return jsonify(ESTADO)
 
 
 @app.route("/acao/<nome>", methods=["POST"])
+@app.route("/api/<nome>", methods=["POST"])
 def acao(nome):
     return jsonify({
         "ok": False,
